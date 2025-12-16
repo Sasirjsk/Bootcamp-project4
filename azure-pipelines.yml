@@ -1,0 +1,72 @@
+trigger:
+- main
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: BuildTest
+    displayName: 'Build a Java maven'
+    jobs:
+      - job: BuildJob
+        displayName: 'Build Job'
+        steps:
+        
+          - task: JavaToolInstaller@1
+            inputs:
+              versionSpec: '17'
+              jdkArchitectureOption: 'x64'
+              jdkSourceOption: 'PreInstalled'
+
+          - task: DeleteFiles@1
+            inputs:
+              SourceFolder: '$(Build.SourcesDirectory)'
+              Contents: '**/*'
+
+          - task: Maven@4
+            inputs:
+              azureSubscription: 'Azure subscription 1(b75cea1b-f62a-44ce-9a24-30995b4a83a6)'
+              mavenPomFile: 'java-boot/boot-java-prj/demo/pom.xml'
+              goals: 'clean package'
+              publishJUnitResults: true
+              testResultsFiles: '**/surefire-reports/TEST-*.xml'
+              javaHomeOption: 'JDKVersion'
+              mavenVersionOption: 'Default'
+              mavenAuthenticateFeed: false
+              effectivePomSkip: false
+              sonarQubeRunAnalysis: true
+              sqMavenPluginVersionChoice: 'pom'
+
+          - task: AzureCLI@2
+            inputs:
+              azureSubscription: 'Azure subscription 1(b75cea1b-f62a-44ce-9a24-30995b4a83a6)'
+              scriptType: 'ps'
+              scriptLocation: 'inlineScript'
+              inlineScript: 'az acr login --name $(ACR_NAME)'
+
+          - script: |
+              docker tag sasirs/todo-container:$(Build.BuildId) \
+              $(ACR_LOGIN_SERVER)/todo-container:$(Build.BuildId)
+
+              docker tag sasirs/todo-container:$(Build.BuildId) \
+              $(ACR_LOGIN_SERVER)/todo-container:latest
+
+              docker push $(ACR_LOGIN_SERVER)/todo-container:$(Build.BuildId)
+              docker push $(ACR_LOGIN_SERVER)/todo-container:latest
+              displayName: Push Image to ACR
+
+          - script: |
+              cd java-boot/boot-java-prj
+
+              git config user.email "sasirjsk27@gmail.com"
+              git config user.name "Sasi"
+
+              IMAGE=$(ACR_LOGIN_SERVER)/todo-container:$(Build.BuildId)
+
+              sed -i "s|image:.*|image: $IMAGE|g" demo-boot-manifests/deployment.yml
+
+              git add demo-boot-manifests/deployment.yml demo-boot-manifests/service.yml
+              git commit -m "Update deployment image to $IMAGE" || echo "No changes"
+              git push https://$(GITHUB_TOKEN)@github.com/$(GIT_USER_NAME)/$(GIT_REPO_NAME).git main
+              displayName: Update Kubernetes Manifest    
+
