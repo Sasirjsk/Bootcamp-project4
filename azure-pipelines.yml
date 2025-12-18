@@ -34,6 +34,12 @@ stages:
                 sonar.scanner.skipJreProvisioning=true
             displayName: 'Running Sonar preparation'
 
+          - script: |
+              pwd
+              ls -R
+            displayName: 'Debug workspace'
+  
+
           - task: Maven@4
             inputs:
               azureSubscription: 'Azure subscription 1(b75cea1b-f62a-44ce-9a24-30995b4a83a6)'
