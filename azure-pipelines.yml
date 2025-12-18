@@ -23,7 +23,21 @@ stages:
               SourceFolder: '$(Build.SourcesDirectory)'
               Contents: '**/*'
 
-              
+          - task: SonarCloudPrepare@4
+            inputs:
+              SonarQube: 'Javaprj'
+              organization: 'javaorganisation'
+              scannerMode: 'other'
+
+          - task: SonarCloudPrepare@3
+            inputs:
+              SonarQube: 'Javaprj'
+              organization: 'javaorganisation'
+              projectKey: 'javaorganisation_javanalysis'
+              projectName: 'javanalysis'
+              extraProperties: |
+                sonar.scanner.skipJreProvisioning=true
+            displayName: 'Running Sonar preparation'
 
           - task: Maven@4
             inputs:
@@ -38,6 +52,20 @@ stages:
               effectivePomSkip: false
               sonarQubeRunAnalysis: true
               sqMavenPluginVersionChoice: 'pom'
+
+          - task: SonarCloudPublish@4
+            displayName: 'Published Sonar report'
+            inputs:
+              pollingTimeoutSec: '300'
+
+          - task: Docker@2
+            inputs:
+              containerRegistry: 'Acr'
+              repository: 'demotodo1'
+              command: 'buildAndPush'
+              Dockerfile: '**/Dockerfile'
+              tags: 'latest'
+            displayName: 'Image Building and Pushing'
 
           - task: AzureCLI@2
             inputs:
