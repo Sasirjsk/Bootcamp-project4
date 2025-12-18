@@ -3,11 +3,11 @@ kind: Service
 metadata:
   name: demo-service
 spec:
-  type: NodePort
-  ports:
-  - name: http
-    port: 80
-    targetPort: 8080
-    protocol: TCP
+  type: LoadBalancer
   selector:
     app: demo
+    version: blue
+  ports:
+  - port: 80
+    targetPort: 8080
+    protocol: TCP
