@@ -144,18 +144,17 @@ stages:
               workingDirectory: '$(System.DefaultWorkingDirectory)/boot-java-prj/demo-boot-manifests'
               commandOptions: '--validate=false'
 
-          - task: Kubernetes@1
-            inputs:
-              connectionType: 'Kubernetes Service Connection'
-              kubernetesServiceEndpoint: 'AKS'
-              command: 'apply'
-              useConfigurationFile: true
-              configuration: 'boot-java-prj/demo-boot-manifests/green-patch.yml'
-              secretType: 'dockerRegistry'
-              containerRegistryType: 'Azure Container Registry'
-              workingDirectory: '$(System.DefaultWorkingDirectory)/boot-java-prj/demo-boot-manifests'
-              commandOptions: '--validate=false'
 
+          - task: KubernetesManifest@1
+            inputs:
+              action: 'patch'
+              connectionType: 'kubernetesServiceConnection'
+              kubernetesServiceConnection: 'AKS'
+              resourceToPatch: 'file'
+              resourceFileToPatch: 'boot-java-prj/demo-boot-manifests/green-patch.yml'
+              mergeStrategy: 'strategic'
+              patch: 'deployment demo-green --patch-file boot-java-prj/demo-boot-manifests/green-patch.yml'
+          
           - task: Kubernetes@1
             inputs:
               connectionType: 'Kubernetes Service Connection'
