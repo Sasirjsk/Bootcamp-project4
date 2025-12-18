@@ -67,38 +67,51 @@ stages:
               tags: 'latest'
             displayName: 'Image Building and Pushing'
 
-            
-
+  - stage: Trivyscan
+    displayName: 'Scan Image with Trivy and publish'
+    jobs:
+      - job: Scanimage
+        displayName: 'Trivy Scan Job'
+        steps:
           - task: AzureCLI@2
             inputs:
               azureSubscription: 'Azure subscription 1(b75cea1b-f62a-44ce-9a24-30995b4a83a6)'
-              scriptType: 'ps'
-              scriptLocation: 'inlineScript'
-              inlineScript: 'az acr login --name $(ACR_NAME)'
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                az acr login --name demotodo1
+                docker pull demotodo1.azurecr.io/todo-container:latest
 
           - script: |
-              docker tag sasirs/todo-container:$(Build.BuildId) \
-              $(ACR_LOGIN_SERVER)/todo-container:$(Build.BuildId)
+              curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh
+              ./bin/trivy image --format table --output trivy-report.txt demotodo1.azurecr.io/todo-container:latest
+            displayName: 'Trivy Scan (Output Table)'
 
-              docker tag sasirs/todo-container:$(Build.BuildId) \
-              $(ACR_LOGIN_SERVER)/todo-container:latest
+          - task: PublishBuildArtifacts@1
+            inputs:
+              PathtoPublish: 'trivy-report.txt'
+              ArtifactName: 'Trivyscanreport'
+              publishLocation: 'Container'
 
-              docker push $(ACR_LOGIN_SERVER)/todo-container:$(Build.BuildId)
-              docker push $(ACR_LOGIN_SERVER)/todo-container:latest
-              displayName: Push Image to ACR
+  - stage: DeploytoAKS
+    displayName: 'Deploy to AKS'             
+    jobs:
+      - job: Deploying
+        displayName: 'Deploying to AKS'
+        
+        steps:
+          - task: AzureCLI@2
+            inputs:
+              azureSubscription: 'Azure-Service-connection'
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                echo "Getting AKS credentials"
+                az aks get-credentials --name aks-dev --resource-group rg-aks-dev --overwrite-existing
 
-          - script: |
-              cd java-boot/boot-java-prj
+                echo "Applying Kubernetes deployment"
+                kubectl apply -f k8s/sprinboot-deployment.yaml
+                kubectl get all
+            displayName: 'Deploy to AKS'
 
-              git config user.email "sasirjsk27@gmail.com"
-              git config user.name "Sasi"
-
-              IMAGE=$(ACR_LOGIN_SERVER)/todo-container:$(Build.BuildId)
-
-              sed -i "s|image:.*|image: $IMAGE|g" demo-boot-manifests/deployment.yml
-
-              git add demo-boot-manifests/deployment.yml demo-boot-manifests/service.yml
-              git commit -m "Update deployment image to $IMAGE" || echo "No changes"
-              git push https://$(GITHUB_TOKEN)@github.com/$(GIT_USER_NAME)/$(GIT_REPO_NAME).git main
-              displayName: Update Kubernetes Manifest    
 
