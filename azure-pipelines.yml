@@ -81,7 +81,8 @@ stages:
 
           - script: |
               curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh
-              ./bin/trivy image --format table --output trivy-report.txt demotodo1.azurecr.io/todo-container:latest
+              ./bin/trivy image --format table --output trivy-report.txt demotodo1.azurecr.io/demotodo1:latest
+
             displayName: 'Trivy Scan (Output Table)'
 
           - task: PublishBuildArtifacts@1
