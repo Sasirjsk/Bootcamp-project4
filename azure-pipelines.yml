@@ -76,7 +76,8 @@ stages:
               scriptLocation: inlineScript
               inlineScript: |
                 az acr login --name demotodo1
-                docker pull demotodo1.azurecr.io/todo-container:latest
+                docker pull demotodo1.azurecr.io/demotodo1:latest
+
 
           - script: |
               curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh
