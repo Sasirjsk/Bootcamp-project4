@@ -1,0 +1,103 @@
+trigger:
+- main
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: DeploytoAKS
+    displayName: 'Deploy to AKS'             
+    jobs:
+      - job: Deploying
+        displayName: 'Deploying to AKS'
+        
+        steps:
+          # --------------------------------------
+          # Install Terraform manually (reliable)
+          # --------------------------------------
+          - task: KubectlInstaller@0
+            inputs:
+              kubectlVersion: 'latest'
+
+          - task: Kubernetes@1
+            inputs:
+              connectionType: 'Kubernetes Service Connection'
+              kubernetesServiceEndpoint: 'AKS'
+              namespace: 'default'
+              command: 'apply'
+              useConfigurationFile: true
+              configuration: 'boot-java-prj/demo-boot-manifests/deployment.yml'
+              secretType: 'dockerRegistry'
+              containerRegistryType: 'Azure Container Registry'
+              workingDirectory: '$(System.DefaultWorkingDirectory)/boot-java-prj/demo-boot-manifests'
+              commandOptions: '--validate=false'
+  
+          - task: Kubernetes@1
+            inputs:
+              connectionType: 'Kubernetes Service Connection'
+              kubernetesServiceEndpoint: 'AKS'
+              namespace: 'default'
+              command: 'apply'
+              useConfigurationFile: true
+              configuration: 'boot-java-prj/demo-boot-manifests/deployment-green.yml'
+              secretType: 'dockerRegistry'
+              containerRegistryType: 'Azure Container Registry'
+              workingDirectory: '$(System.DefaultWorkingDirectory)/boot-java-prj/demo-boot-manifests'
+              commandOptions: '--validate=false'
+
+          - task: Kubernetes@1
+            inputs:
+              connectionType: 'Kubernetes Service Connection'
+              kubernetesServiceEndpoint: 'AKS'
+              namespace: 'default'
+              command: 'apply'
+              useConfigurationFile: true
+              configuration: 'boot-java-prj/demo-boot-manifests/service.yml'
+              secretType: 'dockerRegistry'
+              containerRegistryType: 'Azure Container Registry'
+              workingDirectory: '$(System.DefaultWorkingDirectory)/boot-java-prj/demo-boot-manifests'
+              commandOptions: '--validate=false'
+
+
+          - task: AzureCLI@2
+            displayName: 'Patch Green Deployment'
+            inputs:
+              azureSubscription: 'Azure subscription 1(b75cea1b-f62a-44ce-9a24-30995b4a83a6)'
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                kubectl patch deployment demo-green \
+                --namespace default \
+                --type strategic \
+                --patch-file boot-java-prj/demo-boot-manifests/green-patch.yml
+
+          - task: Kubernetes@1
+            inputs:
+              connectionType: 'Kubernetes Service Connection'
+              kubernetesServiceEndpoint: 'AKS'
+              command: 'apply'
+              useConfigurationFile: true
+              configuration: 'boot-java-prj/demo-boot-manifests/hpa.yml'
+              secretType: 'dockerRegistry'
+              containerRegistryType: 'Azure Container Registry'
+              workingDirectory: '$(System.DefaultWorkingDirectory)/boot-java-prj/demo-boot-manifests'
+              commandOptions: '--validate=false'
+
+          - task: AzureCLI@2
+            inputs:
+              azureSubscription: 'Azure subscription 1(b75cea1b-f62a-44ce-9a24-30995b4a83a6)'
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                NAMESPACE=default
+                echo "==== Pods ===="
+                kubectl get pods -n $NAMESPACE
+                echo "==== Services ===="
+                kubectl get svc -n $NAMESPACE
+                echo "==== HPA ===="
+                kubectl get hpa -n $NAMESPACE
+                echo "Green version pods" 
+                kubectl get pods -n $NAMESPACE -l version=green
+                    
+
+
