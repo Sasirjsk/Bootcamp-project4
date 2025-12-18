@@ -23,12 +23,7 @@ stages:
               SourceFolder: '$(Build.SourcesDirectory)'
               Contents: '**/*'
 
-          - task: SonarCloudPrepare@4
-            inputs:
-              SonarQube: 'Javaprj'
-              organization: 'javaorganisation'
-              scannerMode: 'other'
-
+      
           - task: SonarCloudPrepare@3
             inputs:
               SonarQube: 'Javaprj'
