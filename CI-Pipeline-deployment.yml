@@ -1,0 +1,96 @@
+trigger:
+- main
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: BuildTest
+    displayName: 'Build a Java maven and Push to ACR'
+    jobs:
+      - job: BuildJob
+        displayName: 'Build Job'
+        steps:
+        
+          - task: JavaToolInstaller@1
+            inputs:
+              versionSpec: '17'
+              jdkArchitectureOption: 'x64'
+              jdkSourceOption: 'PreInstalled'
+
+
+          - task: SonarCloudPrepare@3
+            inputs:
+              SonarQube: 'Javaprj'
+              organization: 'javaorganisation'
+              projectKey: 'javaorganisation_javanalysis'
+              projectName: 'javanalysis'
+              extraProperties: |
+                sonar.scanner.skipJreProvisioning=true
+            displayName: 'Running Sonar preparation'
+
+          - script: |
+              pwd
+              ls -R
+            displayName: 'Debug workspace'
+  
+
+          - task: Maven@4
+            inputs:
+              azureSubscription: 'Azure subscription 1(b75cea1b-f62a-44ce-9a24-30995b4a83a6)'
+              mavenPomFile: 'boot-java-prj/demo/pom.xml'
+              goals: 'clean package'
+              publishJUnitResults: true
+              testResultsFiles: '**/surefire-reports/TEST-*.xml'
+              javaHomeOption: 'JDKVersion'
+              mavenVersionOption: 'Default'
+              mavenAuthenticateFeed: false
+              effectivePomSkip: false
+              sonarQubeRunAnalysis: true
+              sqMavenPluginVersionChoice: 'pom'
+
+          - task: SonarCloudPublish@4
+            displayName: 'Published Sonar report'
+            inputs:
+              pollingTimeoutSec: '300'
+
+          - task: Docker@2
+            inputs:
+              containerRegistry: 'Acr'
+              repository: 'demotodo1'
+              command: 'buildAndPush'
+              Dockerfile: '**/Dockerfile'
+              tags: 'latest'
+            displayName: 'Image Building and Pushing'
+
+  - stage: Trivyscan
+    displayName: 'Scan Image with Trivy and publish'
+    jobs:
+      - job: Scanimage
+        displayName: 'Trivy Scan Job'
+        steps:
+          - task: AzureCLI@2
+            inputs:
+              azureSubscription: 'Azure subscription 1(b75cea1b-f62a-44ce-9a24-30995b4a83a6)'
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                az acr login --name demotodo1
+                docker pull demotodo1.azurecr.io/demotodo1:latest
+
+
+          - script: |
+              curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh
+              ./bin/trivy image --format table --output trivy-report.txt demotodo1.azurecr.io/demotodo1:latest
+
+            displayName: 'Trivy Scan (Output Table)'
+
+          - task: PublishBuildArtifacts@1
+            inputs:
+              PathtoPublish: 'trivy-report.txt'
+              ArtifactName: 'Trivyscanreport'
+              publishLocation: 'Container'
+
+                    
+
+
