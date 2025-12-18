@@ -18,12 +18,7 @@ stages:
               jdkArchitectureOption: 'x64'
               jdkSourceOption: 'PreInstalled'
 
-          - task: DeleteFiles@1
-            inputs:
-              SourceFolder: '$(Build.SourcesDirectory)'
-              Contents: '**/*'
 
-      
           - task: SonarCloudPrepare@3
             inputs:
               SonarQube: 'Javaprj'
