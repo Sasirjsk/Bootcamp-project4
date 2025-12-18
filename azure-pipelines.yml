@@ -116,6 +116,7 @@ stages:
               secretType: 'dockerRegistry'
               containerRegistryType: 'Azure Container Registry'
               workingDirectory: '$(System.DefaultWorkingDirectory)/boot-java-prj/demo-boot-manifests'
+              commandOptions: '--validate=false'
   
 
   
