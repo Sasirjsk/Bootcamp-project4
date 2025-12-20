@@ -64,7 +64,7 @@ stages:
               inlineScript: |
                 kubectl patch svc demo-service \
                   -n default \
-                  -p '{"spec":{"selector":{"app":"todo","version":"blue"}}}'
+                  -p '{"spec":{"selector":{"app":"demo","version":"blue"}}}'
 
 
           - task: Kubernetes@1
