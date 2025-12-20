@@ -6,7 +6,7 @@ spec:
   type: LoadBalancer
   selector:
     app: demo
-    version: green
+    version: blue
   ports:
   - port: 80
     targetPort: 8080
